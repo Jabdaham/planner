@@ -88,12 +88,47 @@
  .main{padding-top:12px}
 }
 
+
+ /* v1.5 compact header and planner layout */
+ .topbar{padding-top:calc(6px + env(safe-area-inset-top));padding-bottom:6px}
+ .brand{font-size:18px}
+ .brand small{display:none}
+ .icon-btn{width:32px;height:32px;border-radius:9px;font-size:15px}
+ .planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+ .planner-side{position:sticky;top:56px;max-height:calc(100dvh - 70px);overflow:auto}
+ .side-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+ .side-actions .small-btn{min-width:0;white-space:nowrap;padding:9px 5px}
+ .timeline-tools{display:none}
+ .grid-area{touch-action:pan-y}
+ .event{touch-action:pan-y}
+ @media(max-width:760px){
+  .planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:7px}
+  .planner-side{position:sticky;top:50px;max-height:calc(100dvh - 62px);overflow:auto;gap:8px;padding-right:0}
+  .planner-side .side-card{padding:9px 8px}
+  .planner-side .day-summary{padding:10px 9px;margin:0}
+  .planner-side .datebar{flex-wrap:wrap;gap:5px}
+  .planner-side .date-title{flex-basis:100%}
+  .planner-side .date-title input{font-size:13px}
+  .planner-side .date-nav{width:100%;justify-content:space-between}
+  .planner-side .date-nav button{width:28px;height:30px}
+  .planner-side .date-nav button.today{width:43px;min-width:43px}
+  .summary-counts{gap:3px}
+  .count-chip{font-size:9px;padding:4px 5px}
+  .rate{font-size:16px}
+  .side-actions{grid-template-columns:1fr}
+  .side-actions .small-btn{font-size:10px;padding:7px 3px}
+  .timeline-viewport{height:min(70vh,680px);min-height:360px}
+  .timeline-inner{min-width:0}
+  .time-axis{width:40px}
+  .grid-area{margin-left:40px}
+ }
+
 </style>
 </head>
 <body>
 <div class="app" id="app">
   <header class="topbar">
-    <div class="topline"><div class="brand">하루 설계<small>오늘을 내가 원하는 모양으로</small></div><div class="top-actions"><button class="icon-btn" id="undoBtn" title="실행 취소" aria-label="실행 취소">↶</button><button class="icon-btn" id="installBtn" title="앱 설치" aria-label="앱 설치" hidden>＋</button></div></div>
+    <div class="topline"><div class="brand">하루 설계</div><div class="top-actions"><button class="icon-btn" id="undoBtn" title="실행 취소" aria-label="실행 취소">↶</button><button class="icon-btn" id="installBtn" title="앱 설치" aria-label="앱 설치" hidden>＋</button></div></div>
   </header>
   <main class="main" id="main"></main>
 </div>
@@ -154,7 +189,7 @@ function renderTimeline(){
  main.innerHTML=`<div class="planner-layout">
   <section class="timeline-column">
    ${pendingTaskId&&state.tasks.some(t=>t.id===pendingTaskId)?`<div class="placement-banner"><div><strong>‘${escapeHtml(state.tasks.find(t=>t.id===pendingTaskId).title)}’ 배치 중</strong><small>원하는 시간대를 더블 터치 후 드래그하세요.</small></div><button class="small-btn" id="cancelTaskPlacement">취소</button></div>`:''}
-   <div class="timeline-tools"><span class="hint">빈 곳 한 번 터치: 30분 일정 · 빠르게 두 번 터치 후 드래그: 원하는 시간 선택<br>일정 블록 위·아래 손잡이: 길이 조절 · 가운데 길게 누르기: 이동</span><div class="toolgroup"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addEventBtn">＋ 일정</button></div></div>
+   
    ${outside.length?`<div class="empty-note" style="color:var(--danger)">${outside.length}개 일정이 현재 하루 범위 밖에 있어요. 설정에서 범위를 조정하면 다시 표시됩니다. 일정은 삭제되지 않았어요.</div>`:''}
    <div class="timeline-viewport" id="timelineViewport"><div class="timeline-inner" style="height:${height}px;--hour:${hourPx}px"><div class="time-axis">${labels}</div><div class="grid-area" id="gridArea" style="height:${height}px">${rows}<div class="events-layer">${events}</div><div id="selectionLayer"></div>${renderNowLine(r,slotPx)}</div></div></div>
    <div class="empty-note">일정은 자동 저장돼요. 시간은 30분 단위로 맞춰집니다.</div>
@@ -162,6 +197,7 @@ function renderTimeline(){
   <aside class="planner-side">
    <section class="side-card"><div class="datebar" id="datebar"><div class="date-title"><input type="date" id="dateInput" aria-label="날짜 선택" value="${state.selectedDate}"></div><div class="date-nav"><button id="prevDay" aria-label="이전 날짜">‹</button><button id="todayBtn" class="today" aria-label="오늘">오늘</button><button id="nextDay" aria-label="다음 날짜">›</button></div></div><div class="date-sub" id="dateSub">하루 범위 ${state.settings.start} ~ ${fmtMin(r.end)} · 30분 단위</div></section>
    <section class="day-summary"><div class="summary-top"><span class="summary-title">${state.selectedDate===planningTodayKey()?'오늘의 결산':'이 날짜의 결산'}</span><strong class="rate">${stats.rate}%</strong></div><div class="summary-counts"><span class="count-chip">계획 <b>${stats.total}</b></span><span class="count-chip">완료 <b>${stats.done}</b></span><span class="count-chip">미완료 <b>${stats.incomplete}</b></span><span class="count-chip">미룸 <b>${stats.deferred}</b></span></div><div class="progress"><span style="width:${stats.rate}%"></span></div></section>
+    <div class="side-actions"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addEventBtn">＋ 일정</button></div>
   </aside>
  </div>`;
  $('#addEventBtn').onclick=()=>openCreate(r.start,30);
@@ -200,7 +236,7 @@ function setupGridGestures(r,slotPx,height){
  function stopInertia(){if(inertiaFrame!==null){cancelAnimationFrame(inertiaFrame);inertiaFrame=null;}}
  grid.addEventListener('touchstart',e=>{
   stopInertia();
-  if(e.target.closest('.event')||e.touches.length!==1)return;
+  if(e.target.closest('.resize-handle')||e.touches.length!==1)return;
   lastTouchAt=Date.now();const t=e.touches[0],cell=cellAt(t.clientY);
   if(pendingTap&&Date.now()-pendingTap.time<=360&&Math.abs(t.clientY-pendingTap.clientY)<=36){
    clearTimeout(pendingTimer);pendingTimer=null;pendingTap=null;

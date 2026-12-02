@@ -134,6 +134,9 @@
 .side-task .mini-action{touch-action:manipulation}
 @media(max-width:760px){.planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:7px}.timeline-column{order:0!important}.planner-side{order:1!important}.planner-viewport{min-width:0}}
 
+/* v1.8: use only the custom touch-scroll handler on both blank grid and event blocks. */
+.grid-area{touch-action:none!important}
+
 </style>
 </head>
 <body>
@@ -209,7 +212,7 @@ function renderTimeline(){
    <section class="side-card"><div class="datebar" id="datebar"><div class="date-title"><input type="date" id="dateInput" aria-label="날짜 선택" value="${state.selectedDate}"></div><div class="date-nav"><button id="prevDay" aria-label="이전 날짜">‹</button><button id="todayBtn" class="today" aria-label="오늘">오늘</button><button id="nextDay" aria-label="다음 날짜">›</button></div></div><div class="date-sub" id="dateSub">하루 범위 ${state.settings.start} ~ ${fmtMin(r.end)}</div></section>
    <section class="day-summary"><div class="summary-top"><span class="summary-title">${state.selectedDate===planningTodayKey()?'오늘의 결산':'이 날짜의 결산'}</span><strong class="rate">${stats.rate}%</strong></div><div class="summary-counts"><span class="count-chip">계획 <b>${stats.total}</b></span><span class="count-chip">완료 <b>${stats.done}</b></span><span class="count-chip">미완료 <b>${stats.incomplete}</b></span><span class="count-chip">미룸 <b>${stats.deferred}</b></span></div><div class="progress"><span style="width:${stats.rate}%"></span></div></section>
     <div class="side-actions"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addTaskTimelineBtn">＋ 할 일</button></div>
-    <section class="side-card"><div class="side-panel-head"><h3>할 일 목록</h3><span class="muted">시간표로 드래그</span></div><div class="side-task-list" id="timelineTaskList"></div></section>
+    <section class="side-card"><div class="side-panel-head"><h3>할 일 목록</h3></div><div class="side-task-list" id="timelineTaskList"></div></section>
   </aside>
  </div>`;
  $('#addTaskTimelineBtn').onclick=()=>openTaskCreate();
@@ -265,14 +268,18 @@ function setupGridGestures(r,slotPx,height){
  grid.addEventListener('touchstart',e=>{
   stopInertia();
   if(e.target.closest('.resize-handle')||e.touches.length!==1)return;
+  // Track event touches for the same custom scrolling behavior, but never let
+  // their tap end up in the grid's tap-to-create path.
+  const startedOnEvent=!!e.target.closest('.event');
+  if(startedOnEvent&&pendingTap){clearTimeout(pendingTimer);pendingTimer=null;pendingTap=null;}
   lastTouchAt=Date.now();const t=e.touches[0],cell=cellAt(t.clientY);
-  if(pendingTap&&Date.now()-pendingTap.time<=360&&Math.abs(t.clientY-pendingTap.clientY)<=36){
+  if(!startedOnEvent&&pendingTap&&Date.now()-pendingTap.time<=360&&Math.abs(t.clientY-pendingTap.clientY)<=36){
    clearTimeout(pendingTimer);pendingTimer=null;pendingTap=null;
    activeTouch={startCell:cell,lastCell:cell,startY:t.clientY,lastY:t.clientY,moved:false};
    draw(cell,cell);navigator.vibrate?.(10);e.preventDefault();return;
   }
   if(pendingTap){clearTimeout(pendingTimer);pendingTimer=null;pendingTap=null;}
-  touchCandidate={cell,startY:t.clientY,lastY:t.clientY,lastTime:e.timeStamp,velocity:0,moved:false,scrolling:false};
+  touchCandidate={cell,startY:t.clientY,lastY:t.clientY,lastTime:e.timeStamp,velocity:0,moved:false,scrolling:false,startedOnEvent};
  },{passive:false});
  grid.addEventListener('touchmove',e=>{
   if(e.touches.length!==1)return;const t=e.touches[0];
@@ -284,6 +291,7 @@ function setupGridGestures(r,slotPx,height){
   if(activeTouch){const a=activeTouch;const sel=selection;activeTouch=null;clearSelection();if(sel){completeSelection(sel.start,a.moved&&sel.duration>=30?sel.duration:30);}return;}
   if(!touchCandidate)return;const c=touchCandidate;touchCandidate=null;
   if(c.scrolling||c.moved){let velocity=Math.max(-0.85,Math.min(0.85,c.velocity*11));const decay=Math.exp(-1/620);let previous=performance.now();const coast=now=>{const dt=Math.min(32,now-previous);previous=now;viewport.scrollTop+=velocity*dt;if(viewport.scrollTop<=0||viewport.scrollTop+viewport.clientHeight>=viewport.scrollHeight)velocity*=.72;else velocity*=Math.pow(decay,dt);if(Math.abs(velocity)>.018){inertiaFrame=requestAnimationFrame(coast)}else inertiaFrame=null;};if(Math.abs(velocity)>.045)inertiaFrame=requestAnimationFrame(coast);return;}
+  if(c.startedOnEvent)return;
   pendingTap={cell:c.cell,clientY:c.startY,time:Date.now()};
   pendingTimer=setTimeout(()=>{if(pendingTap){const v=pendingTap;pendingTap=null;pendingTimer=null;if(!pendingTaskId)openCell(v.cell);}},360);
  },{passive:true});

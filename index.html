@@ -68,7 +68,7 @@
 .timeline-tools{gap:8px;flex-wrap:wrap}
 .timeline-tools .hint{max-width:100%;line-height:1.45}
 .timeline-viewport{height:min(76vh,850px);min-height:480px}
-.resize-handle{height:13px;z-index:8;display:flex;align-items:center;justify-content:center;opacity:.95}
+.resize-handle{height:13px;z-index:8;touch-action:none;display:flex;align-items:center;justify-content:center;opacity:.95}
 .resize-handle:after{content:"";width:28px;height:4px;border-radius:99px;background:color-mix(in srgb,var(--event-color) 65%,var(--text));opacity:.72;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .resize-handle.top{top:0}.resize-handle.bottom{bottom:0}
 .event{padding-top:10px;padding-bottom:10px}
@@ -100,7 +100,7 @@
  .side-actions .small-btn{min-width:0;white-space:nowrap;padding:9px 5px}
  .timeline-tools{display:none}
  .grid-area{touch-action:pan-y}
- .event{touch-action:pan-y}
+ .event{touch-action:none}
  @media(max-width:760px){
   .planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:7px}
   .planner-side{position:sticky;top:50px;max-height:calc(100dvh - 62px);overflow:auto;gap:8px;padding-right:0}
@@ -192,10 +192,10 @@ function renderTimeline(){
    
    ${outside.length?`<div class="empty-note" style="color:var(--danger)">${outside.length}개 일정이 현재 하루 범위 밖에 있어요. 설정에서 범위를 조정하면 다시 표시됩니다. 일정은 삭제되지 않았어요.</div>`:''}
    <div class="timeline-viewport" id="timelineViewport"><div class="timeline-inner" style="height:${height}px;--hour:${hourPx}px"><div class="time-axis">${labels}</div><div class="grid-area" id="gridArea" style="height:${height}px">${rows}<div class="events-layer">${events}</div><div id="selectionLayer"></div>${renderNowLine(r,slotPx)}</div></div></div>
-   <div class="empty-note">일정은 자동 저장돼요. 시간은 30분 단위로 맞춰집니다.</div>
+   
   </section>
   <aside class="planner-side">
-   <section class="side-card"><div class="datebar" id="datebar"><div class="date-title"><input type="date" id="dateInput" aria-label="날짜 선택" value="${state.selectedDate}"></div><div class="date-nav"><button id="prevDay" aria-label="이전 날짜">‹</button><button id="todayBtn" class="today" aria-label="오늘">오늘</button><button id="nextDay" aria-label="다음 날짜">›</button></div></div><div class="date-sub" id="dateSub">하루 범위 ${state.settings.start} ~ ${fmtMin(r.end)} · 30분 단위</div></section>
+   <section class="side-card"><div class="datebar" id="datebar"><div class="date-title"><input type="date" id="dateInput" aria-label="날짜 선택" value="${state.selectedDate}"></div><div class="date-nav"><button id="prevDay" aria-label="이전 날짜">‹</button><button id="todayBtn" class="today" aria-label="오늘">오늘</button><button id="nextDay" aria-label="다음 날짜">›</button></div></div><div class="date-sub" id="dateSub">하루 범위 ${state.settings.start} ~ ${fmtMin(r.end)}</div></section>
    <section class="day-summary"><div class="summary-top"><span class="summary-title">${state.selectedDate===planningTodayKey()?'오늘의 결산':'이 날짜의 결산'}</span><strong class="rate">${stats.rate}%</strong></div><div class="summary-counts"><span class="count-chip">계획 <b>${stats.total}</b></span><span class="count-chip">완료 <b>${stats.done}</b></span><span class="count-chip">미완료 <b>${stats.incomplete}</b></span><span class="count-chip">미룸 <b>${stats.deferred}</b></span></div><div class="progress"><span style="width:${stats.rate}%"></span></div></section>
     <div class="side-actions"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addEventBtn">＋ 일정</button></div>
   </aside>
@@ -248,6 +248,7 @@ function setupGridGestures(r,slotPx,height){
  },{passive:false});
  grid.addEventListener('touchmove',e=>{
   if(e.touches.length!==1)return;const t=e.touches[0];
+  if(activeMove?.started||activeResize?.started){e.preventDefault();return;}
   if(activeTouch){e.preventDefault();const c=cellAt(t.clientY);if(Math.abs(t.clientY-activeTouch.startY)>7)activeTouch.moved=true;activeTouch.lastCell=c;activeTouch.lastY=t.clientY;draw(activeTouch.startCell,c);return;}
   if(touchCandidate){const dy=touchCandidate.lastY-t.clientY,dt=Math.max(1,e.timeStamp-touchCandidate.lastTime);if(Math.abs(t.clientY-touchCandidate.startY)>7){touchCandidate.moved=true;touchCandidate.scrolling=true;viewport.scrollTop+=dy;touchCandidate.velocity=dy/dt;}touchCandidate.lastY=t.clientY;touchCandidate.lastTime=e.timeStamp;}
  },{passive:false});
@@ -271,7 +272,7 @@ function setupEventGestures(r,slotPx){
   active.el.dataset.dragged='1';
   if(changed){
    if(hasOverlap(ev.dayKey,top,dur,ev.id)&&!confirm('다른 일정과 시간이 겹쳐요. 그래도 변경할까요?')){render();return;}
-   snapshot();ev.startMin=top;ev.duration=dur;save();render();
+   const scrollTop=$('#timelineViewport')?.scrollTop||0; snapshot();ev.startMin=top;ev.duration=dur;save();render();const newViewport=$('#timelineViewport');if(newViewport)newViewport.scrollTop=scrollTop;
   }else{active.el.style.zIndex='';active.el.style.opacity='';}
  }
  grid.querySelectorAll('.event').forEach(el=>{
@@ -281,7 +282,7 @@ function setupEventGestures(r,slotPx){
    if(e.target.closest('.resize-handle')|| (e.pointerType==='mouse'&&e.button!==0))return;
    const ev=state.events.find(x=>x.id===id);if(!ev)return;
    const active={id,el,startY:e.clientY,orig:ev.startMin,dur:ev.duration,kind:'move',started:e.pointerType==='mouse',moved:false,pointerId:e.pointerId,pointerType:e.pointerType};
-   const timer=setTimeout(()=>{if(activeMove===active){active.started=true;el.classList.add('press-armed');el.setPointerCapture?.(e.pointerId);showToast('선택됨 · 움직여서 일정을 옮기세요.');}},e.pointerType==='mouse'?0:420);
+   const timer=setTimeout(()=>{if(activeMove===active){active.started=true;el.classList.add('press-armed');el.setPointerCapture?.(e.pointerId);}},e.pointerType==='mouse'?0:420);
    active.timer=timer;activeMove=active;
    if(e.pointerType==='mouse'){el.setPointerCapture?.(e.pointerId);e.preventDefault();}
   });
@@ -299,24 +300,31 @@ function setupEventGestures(r,slotPx){
   el.addEventListener('pointerup',endMove);el.addEventListener('pointercancel',e=>{const a=activeMove;if(a?.id===id){clearTimeout(a.timer);activeMove=null;el.classList.remove('press-armed');render();}});
   el.querySelectorAll('.resize-handle').forEach(h=>{
    h.addEventListener('pointerdown',e=>{
-    e.stopPropagation();e.preventDefault();const ev=state.events.find(x=>x.id===id);if(!ev)return;
-    const a={id,el,startY:e.clientY,orig:ev.startMin,dur:ev.duration,kind:h.dataset.resize,pointerId:e.pointerId,moved:false};activeResize=a;h.setPointerCapture?.(e.pointerId);el.style.zIndex=9;el.style.opacity='.9';
+    e.stopPropagation();if(e.pointerType==='mouse'&&e.button!==0)return;
+    const ev=state.events.find(x=>x.id===id);if(!ev)return;
+    const a={id,el,startY:e.clientY,orig:ev.startMin,dur:ev.duration,kind:h.dataset.resize,pointerId:e.pointerId,pointerType:e.pointerType,moved:false,started:e.pointerType==='mouse'};
+    activeResize=a;
+    a.timer=setTimeout(()=>{if(activeResize===a){a.started=true;h.setPointerCapture?.(e.pointerId);el.style.zIndex=9;el.style.opacity='.9';el.classList.add('press-armed');}},e.pointerType==='mouse'?0:420);
+    if(e.pointerType==='mouse'){h.setPointerCapture?.(e.pointerId);e.preventDefault();}
    });
    h.addEventListener('pointermove',e=>{
-    const a=activeResize;if(!a||a.id!==id)return;const delta=snapDelta(e.clientY-a.startY);if(Math.abs(delta)>0)a.moved=true;
+    const a=activeResize;if(!a||a.id!==id)return;
+    if(!a.started){if(Math.abs(e.clientY-a.startY)>9){clearTimeout(a.timer);activeResize=null;}return;}
+    const delta=snapDelta(e.clientY-a.startY);if(Math.abs(delta)>0)a.moved=true;
     let top=a.orig,dur=a.dur;
     if(a.kind==='bottom')dur=clamp(a.dur+delta,30,r.end-a.orig);
     else{top=clamp(a.orig+delta,r.start,a.orig+a.dur-30);dur=a.dur-(top-a.orig);}
     preview(state.events.find(x=>x.id===id),el,top,dur);
    });
    const endResize=e=>{
-    const a=activeResize;if(!a||a.id!==id)return;activeResize=null;let top=a.orig,dur=a.dur;
-    const delta=snapDelta(e.clientY-a.startY);
+    const a=activeResize;if(!a||a.id!==id)return;clearTimeout(a.timer);activeResize=null;el.classList.remove('press-armed');
+    if(!a.started){return;}
+    let top=a.orig,dur=a.dur;const delta=snapDelta(e.clientY-a.startY);
     if(a.kind==='bottom')dur=clamp(a.dur+delta,30,r.end-a.orig);
     else{top=clamp(a.orig+delta,r.start,a.orig+a.dur-30);dur=a.dur-(top-a.orig);}
     if(a.moved)finish(a,top,dur);else{el.style.zIndex='';el.style.opacity='';}
    };
-   h.addEventListener('pointerup',endResize);h.addEventListener('pointercancel',()=>{if(activeResize?.id===id){activeResize=null;render();}});
+   h.addEventListener('pointerup',endResize);h.addEventListener('pointercancel',()=>{const a=activeResize;if(a?.id===id){clearTimeout(a.timer);activeResize=null;el.classList.remove('press-armed');render();}});
   });
  });
 }
@@ -378,7 +386,7 @@ function renderSettings(){main.innerHTML=`<div class="section-head"><div><h2>설
 <div class="setting-card"><h3>카테고리 관리</h3><p>이름과 색상을 바꾸거나 새 카테고리를 추가하세요. 색상을 바꾸면 기존 일정에도 반영돼요.</p><div class="category-list" id="categoryList">${state.categories.map((c,i)=>`<div class="category-card" data-cat="${c.id}"><span class="muted">${i+1}</span><button type="button" class="category-color-btn" data-color-open="${c.id}" style="background:${c.color}" aria-label="${escapeHtml(c.name)} 색상 선택" title="색상 선택"></button><input type="text" data-name="${c.id}" value="${escapeHtml(c.name)}" maxlength="20" aria-label="카테고리 이름"><button data-move-cat="${c.id}" data-dir="-1" aria-label="${escapeHtml(c.name)} 위로">↑</button><button data-move-cat="${c.id}" data-dir="1" aria-label="${escapeHtml(c.name)} 아래로">↓</button><button data-delete-cat="${c.id}" aria-label="${escapeHtml(c.name)} 삭제">삭제</button></div>`).join('')}</div><button class="secondary-btn" id="addCategory" style="width:100%;margin-top:9px">＋ 카테고리 추가</button></div>
 <div class="setting-card"><h3>화면</h3><div class="setting-row"><label for="themeSelect">테마</label><select id="themeSelect"><option value="system" ${state.settings.theme==='system'?'selected':''}>기기 설정 따르기</option><option value="light" ${state.settings.theme==='light'?'selected':''}>라이트</option><option value="dark" ${state.settings.theme==='dark'?'selected':''}>다크</option></select></div></div>
 <div class="setting-card"><h3>데이터 백업</h3><p>일정과 설정은 이 기기의 브라우저에 저장돼요. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업 파일을 보관하세요.</p><div class="modal-actions" style="margin-top:0"><button class="secondary-btn" id="exportBtn">백업 내보내기</button><label class="file-label">백업 가져오기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="small" style="margin:10px 0 0">계정·서버 없이 기기 내부에만 저장됩니다. 다른 기기와 자동 동기화되지는 않아요.</p></div>
-<div class="setting-card"><h3>앱 정보</h3><p>하루 설계 · 오프라인 개인 시간표</p><div class="small">버전 1.3 · 일정은 자동 저장 · 30분 단위</div></div></div>`;
+<div class="setting-card"><h3>앱 정보</h3><p>하루 설계 · 오프라인 개인 시간표</p><div class="small">버전 1.6</div></div></div>`;
 $('#dayStart').onchange=()=>updateDayRange('start',$('#dayStart').value);$('#dayEnd').onchange=()=>updateDayRange('end',$('#dayEnd').value);$('#themeSelect').onchange=()=>{state.settings.theme=$('#themeSelect').value;save();render()};$('#addCategory').onclick=()=>{snapshot();state.categories.push({id:uid(),name:'새 카테고리',color:'#9ba9c9'});save();renderSettings()};
 $('#categoryList').querySelectorAll('[data-name]').forEach(input=>input.onchange=()=>{const c=cat(input.dataset.name);const n=input.value.trim();if(!c)return;if(!n){input.value=c.name;showToast('카테고리 이름을 입력해 주세요.');return}snapshot();c.name=n;save();renderSettings()});$('#categoryList').querySelectorAll('[data-color-open]').forEach(button=>button.onclick=()=>openCategoryColor(button.dataset.colorOpen));$('#categoryList').querySelectorAll('[data-move-cat]').forEach(b=>b.onclick=()=>moveCategory(b.dataset.moveCat,Number(b.dataset.dir)));$('#categoryList').querySelectorAll('[data-delete-cat]').forEach(b=>b.onclick=()=>deleteCategory(b.dataset.deleteCat));$('#exportBtn').onclick=exportData;$('#importFile').onchange=e=>importData(e.target.files[0]);}
 function updateDayRange(which,value){if(!value)return;snapshot();state.settings[which]=value;save();render();showToast('하루 범위를 변경했어요. 기존 일정은 보존돼요.')}

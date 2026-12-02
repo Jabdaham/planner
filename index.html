@@ -123,6 +123,17 @@
   .grid-area{margin-left:40px}
  }
 
+/* v1.7: correct left/right order and soften timeline scrolling */
+.planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important}
+.timeline-column{order:0!important;min-width:0}
+.planner-side{order:1!important}
+.timeline-viewport{scroll-behavior:auto}
+.side-task-list{max-height:34vh;overflow:auto;overscroll-behavior:contain}
+.side-task[draggable="false"]{cursor:grab;touch-action:none;user-select:none}
+.side-task.dragging{opacity:.45;outline:2px dashed var(--primary)}
+.side-task .mini-action{touch-action:manipulation}
+@media(max-width:760px){.planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:7px}.timeline-column{order:0!important}.planner-side{order:1!important}.planner-viewport{min-width:0}}
+
 </style>
 </head>
 <body>
@@ -197,15 +208,32 @@ function renderTimeline(){
   <aside class="planner-side">
    <section class="side-card"><div class="datebar" id="datebar"><div class="date-title"><input type="date" id="dateInput" aria-label="날짜 선택" value="${state.selectedDate}"></div><div class="date-nav"><button id="prevDay" aria-label="이전 날짜">‹</button><button id="todayBtn" class="today" aria-label="오늘">오늘</button><button id="nextDay" aria-label="다음 날짜">›</button></div></div><div class="date-sub" id="dateSub">하루 범위 ${state.settings.start} ~ ${fmtMin(r.end)}</div></section>
    <section class="day-summary"><div class="summary-top"><span class="summary-title">${state.selectedDate===planningTodayKey()?'오늘의 결산':'이 날짜의 결산'}</span><strong class="rate">${stats.rate}%</strong></div><div class="summary-counts"><span class="count-chip">계획 <b>${stats.total}</b></span><span class="count-chip">완료 <b>${stats.done}</b></span><span class="count-chip">미완료 <b>${stats.incomplete}</b></span><span class="count-chip">미룸 <b>${stats.deferred}</b></span></div><div class="progress"><span style="width:${stats.rate}%"></span></div></section>
-    <div class="side-actions"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addEventBtn">＋ 일정</button></div>
+    <div class="side-actions"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addTaskTimelineBtn">＋ 할 일</button></div>
+    <section class="side-card"><div class="side-panel-head"><h3>할 일 목록</h3><span class="muted">시간표로 드래그</span></div><div class="side-task-list" id="timelineTaskList"></div></section>
   </aside>
  </div>`;
- $('#addEventBtn').onclick=()=>openCreate(r.start,30);
+ $('#addTaskTimelineBtn').onclick=()=>openTaskCreate();
  $('#copyDayBtn').onclick=copyDayPrompt;
+ renderTimelineTasks();
  if($('#cancelTaskPlacement'))$('#cancelTaskPlacement').onclick=()=>{pendingTaskId=null;render();showToast('할 일 배치를 취소했어요.')};
  bindDateNavigation();
  setupGridGestures(r,slotPx,height);
  setupEventGestures(r,slotPx);
+}
+function renderTimelineTasks(){
+ const list=$('#timelineTaskList');if(!list)return;
+ const tasks=state.tasks.filter(t=>!t.done);
+ if(!tasks.length){list.innerHTML='<div class="side-empty">할 일이 없어요. ＋ 할 일로 추가해 보세요.</div>';return;}
+ list.innerHTML=tasks.map(t=>`<div class="side-task" data-task-drag="${t.id}" draggable="false"><span class="task-dot" style="background:${cat(t.categoryId)?.color||'#aaa'}"></span><div class="side-task-info"><span class="side-task-name">${escapeHtml(t.title)}</span><span class="side-task-meta">${escapeHtml(cat(t.categoryId)?.name||'카테고리 없음')}${t.estimate?` · 약 ${t.estimate}분`:''}</span></div><button class="mini-action" data-task-remove="${t.id}" aria-label="할 일 삭제">×</button></div>`).join('');
+ list.querySelectorAll('[data-task-remove]').forEach(b=>b.onclick=e=>{e.stopPropagation();snapshot();state.tasks=state.tasks.filter(t=>t.id!==b.dataset.taskRemove);save();renderTimelineTasks();});
+ list.querySelectorAll('[data-task-drag]').forEach(card=>card.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;if(e.pointerType==='mouse'&&e.button!==0)return;taskDrag={id:card.dataset.taskDrag,startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false};}));
+ ensureTaskDragHandlers();
+}
+let taskDrag=null,taskDragHandlersReady=false;
+function ensureTaskDragHandlers(){if(taskDragHandlersReady)return;taskDragHandlersReady=true;
+ document.addEventListener('pointermove',e=>{if(!taskDrag)return;taskDrag.x=e.clientX;taskDrag.y=e.clientY;if(!taskDrag.active&&Math.hypot(e.clientX-taskDrag.startX,e.clientY-taskDrag.startY)>9){taskDrag.active=true;document.querySelector(`[data-task-drag="${taskDrag.id}"]`)?.classList.add('dragging');}if(taskDrag.active)e.preventDefault();},{passive:false});
+ document.addEventListener('pointerup',e=>{if(!taskDrag)return;const d=taskDrag;taskDrag=null;document.querySelector(`[data-task-drag="${d.id}"]`)?.classList.remove('dragging');if(!d.active)return;const target=document.elementFromPoint(e.clientX,e.clientY);const grid=target?.closest('#gridArea');if(!grid){showToast('할 일을 시간표 안에 놓아 주세요.');return;}const vp=$('#timelineViewport'),r=range(),slotPx=35;const rect=grid.getBoundingClientRect();const y=Math.max(0,Math.min(grid.clientHeight-1,e.clientY-rect.top+vp.scrollTop));const start=r.start+Math.floor(y/slotPx)*30;const task=state.tasks.find(t=>t.id===d.id);if(!task)return;pendingTaskId=d.id;scheduleTaskAt(start,Math.max(30,Math.ceil((task.estimate||30)/30)*30));});
+ document.addEventListener('pointercancel',()=>{if(taskDrag){document.querySelector(`[data-task-drag="${taskDrag.id}"]`)?.classList.remove('dragging');taskDrag=null;}});
 }
 function renderNowLine(r,slotPx){const now=new Date(),dKey=planningTodayKey();let min=now.getHours()*60+now.getMinutes();if(dKey!==state.selectedDate)return '';if(min<r.start)min+=1440;let pos=(min-r.start)/30*slotPx;if(pos<0||pos>r.duration/30*slotPx)return '';return `<div class="now-line" style="top:${pos}px"></div>`}
 function setupGridGestures(r,slotPx,height){
@@ -250,12 +278,12 @@ function setupGridGestures(r,slotPx,height){
   if(e.touches.length!==1)return;const t=e.touches[0];
   if(activeMove?.started||activeResize?.started){e.preventDefault();return;}
   if(activeTouch){e.preventDefault();const c=cellAt(t.clientY);if(Math.abs(t.clientY-activeTouch.startY)>7)activeTouch.moved=true;activeTouch.lastCell=c;activeTouch.lastY=t.clientY;draw(activeTouch.startCell,c);return;}
-  if(touchCandidate){const dy=touchCandidate.lastY-t.clientY,dt=Math.max(1,e.timeStamp-touchCandidate.lastTime);if(Math.abs(t.clientY-touchCandidate.startY)>7){touchCandidate.moved=true;touchCandidate.scrolling=true;viewport.scrollTop+=dy;touchCandidate.velocity=dy/dt;}touchCandidate.lastY=t.clientY;touchCandidate.lastTime=e.timeStamp;}
+  if(touchCandidate){const dy=touchCandidate.lastY-t.clientY,dt=Math.max(1,e.timeStamp-touchCandidate.lastTime);if(Math.abs(t.clientY-touchCandidate.startY)>7){touchCandidate.moved=true;touchCandidate.scrolling=true;viewport.scrollTop+=dy*0.68;touchCandidate.velocity=(dy/dt)*0.58;}touchCandidate.lastY=t.clientY;touchCandidate.lastTime=e.timeStamp;}
  },{passive:false});
  grid.addEventListener('touchend',e=>{
   if(activeTouch){const a=activeTouch;const sel=selection;activeTouch=null;clearSelection();if(sel){completeSelection(sel.start,a.moved&&sel.duration>=30?sel.duration:30);}return;}
   if(!touchCandidate)return;const c=touchCandidate;touchCandidate=null;
-  if(c.scrolling||c.moved){let velocity=Math.max(-1.8,Math.min(1.8,c.velocity*16));const decay=Math.exp(-1/390);let previous=performance.now();const coast=now=>{const dt=Math.min(32,now-previous);previous=now;viewport.scrollTop+=velocity*dt;if(viewport.scrollTop<=0||viewport.scrollTop+viewport.clientHeight>=viewport.scrollHeight)velocity*=.72;else velocity*=Math.pow(decay,dt);if(Math.abs(velocity)>.018){inertiaFrame=requestAnimationFrame(coast)}else inertiaFrame=null;};if(Math.abs(velocity)>.08)inertiaFrame=requestAnimationFrame(coast);return;}
+  if(c.scrolling||c.moved){let velocity=Math.max(-0.85,Math.min(0.85,c.velocity*11));const decay=Math.exp(-1/620);let previous=performance.now();const coast=now=>{const dt=Math.min(32,now-previous);previous=now;viewport.scrollTop+=velocity*dt;if(viewport.scrollTop<=0||viewport.scrollTop+viewport.clientHeight>=viewport.scrollHeight)velocity*=.72;else velocity*=Math.pow(decay,dt);if(Math.abs(velocity)>.018){inertiaFrame=requestAnimationFrame(coast)}else inertiaFrame=null;};if(Math.abs(velocity)>.045)inertiaFrame=requestAnimationFrame(coast);return;}
   pendingTap={cell:c.cell,clientY:c.startY,time:Date.now()};
   pendingTimer=setTimeout(()=>{if(pendingTap){const v=pendingTap;pendingTap=null;pendingTimer=null;if(!pendingTaskId)openCell(v.cell);}},360);
  },{passive:true});
@@ -271,13 +299,14 @@ function setupEventGestures(r,slotPx){
   const changed=top!==ev.startMin||dur!==ev.duration;
   active.el.dataset.dragged='1';
   if(changed){
+   suppressEventClickUntil=Date.now()+700;
    if(hasOverlap(ev.dayKey,top,dur,ev.id)&&!confirm('다른 일정과 시간이 겹쳐요. 그래도 변경할까요?')){render();return;}
    const scrollTop=$('#timelineViewport')?.scrollTop||0; snapshot();ev.startMin=top;ev.duration=dur;save();render();const newViewport=$('#timelineViewport');if(newViewport)newViewport.scrollTop=scrollTop;
   }else{active.el.style.zIndex='';active.el.style.opacity='';}
  }
  grid.querySelectorAll('.event').forEach(el=>{
   const id=el.dataset.event;
-  el.addEventListener('click',e=>{if(el.dataset.dragged==='1'){el.dataset.dragged='0';e.preventDefault();return;}if(e.target.closest('.resize-handle'))return;openEvent(id);});
+  el.addEventListener('click',e=>{if(Date.now()<suppressEventClickUntil){e.preventDefault();e.stopPropagation();return;}if(el.dataset.dragged==='1'){el.dataset.dragged='0';e.preventDefault();return;}if(e.target.closest('.resize-handle'))return;openEvent(id);});
   el.addEventListener('pointerdown',e=>{
    if(e.target.closest('.resize-handle')|| (e.pointerType==='mouse'&&e.button!==0))return;
    const ev=state.events.find(x=>x.id===id);if(!ev)return;
@@ -328,7 +357,7 @@ function setupEventGestures(r,slotPx){
   });
  });
 }
-let activeMove=null,activeResize=null;
+let activeMove=null,activeResize=null,suppressEventClickUntil=0;
 function bindDateNavigation(){
  $('#prevDay').onclick=()=>{state.selectedDate=addDays(state.selectedDate,-1);save();render()};
  $('#nextDay').onclick=()=>{state.selectedDate=addDays(state.selectedDate,1);save();render()};

@@ -137,6 +137,26 @@
 /* v1.8: use only the custom touch-scroll handler on both blank grid and event blocks. */
 .grid-area{touch-action:none!important}
 
+/* v1.9: equal event-detail actions and viewport-fitted timeline layout. */
+.event-detail-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;width:100%;}
+.event-detail-actions button{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;flex:initial;padding:10px 2px;font-size:clamp(11px,1.8vw,13px);line-height:1.25;white-space:nowrap;}
+
+.app.timeline-active{height:100dvh;min-height:0;display:flex;flex-direction:column;overflow:hidden;padding-bottom:calc(78px + env(safe-area-inset-bottom));}
+.app.timeline-active .topbar{position:relative;top:auto;flex:none;}
+.app.timeline-active .main{display:flex;flex:1 1 auto;flex-direction:column;min-height:0;height:auto;overflow:hidden;padding:8px 12px 8px;}
+.app.timeline-active .planner-layout{display:grid;flex:1 1 auto;height:100%;min-height:0;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px;align-items:stretch;}
+.app.timeline-active .timeline-column{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;}
+.app.timeline-active .timeline-viewport{flex:1 1 auto;width:100%;height:auto!important;min-height:0!important;max-height:none;overflow-y:auto;overscroll-behavior:contain;}
+.app.timeline-active .timeline-inner{min-width:0;}
+.app.timeline-active .planner-side{position:relative;top:auto;min-height:0;height:100%;max-height:none;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;align-content:start;padding:0 2px 8px 0;}
+.app.timeline-active .placement-banner,.app.timeline-active .empty-note{flex:none;}
+@media(max-width:760px){
+ .app.timeline-active .planner-layout{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:7px;}
+ .app.timeline-active .planner-side{gap:8px;}
+ .app.timeline-active .timeline-viewport{height:auto!important;min-height:0!important;}
+ .app.timeline-active .side-card{min-width:0;}
+}
+
 </style>
 </head>
 <body>
@@ -186,7 +206,7 @@ function range(){const s=timeToMin(state.settings.start),e=timeToMin(state.setti
 function currentDateEvents(key=state.selectedDate){return state.events.filter(e=>e.dayKey===key).sort((a,b)=>a.startMin-b.startMin)}
 function cat(id){return state.categories.find(c=>c.id===id)}
 function dayStats(key){const es=currentDateEvents(key),total=es.length,done=es.filter(e=>e.status==='done').length,deferred=es.filter(e=>e.status==='deferred').length,incomplete=total-done-deferred;return {total,done,deferred,incomplete,rate:total?Math.round(done/total*1000)/10:0}}
-function render(){document.documentElement.dataset.theme=state.settings.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):state.settings.theme;document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='timeline')renderTimeline();if(tab==='tasks')renderTasks();if(tab==='settings')renderSettings();$('#undoBtn').disabled=!undoStack.length;}
+function render(){document.documentElement.dataset.theme=state.settings.theme==='system'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):state.settings.theme;$('#app').classList.toggle('timeline-active',tab==='timeline');document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));if(tab==='timeline')renderTimeline();if(tab==='tasks')renderTasks();if(tab==='settings')renderSettings();$('#undoBtn').disabled=!undoStack.length;}
 function renderTimeline(){
  const r=range(),hourPx=70,slotPx=hourPx/2,slots=Math.ceil(r.duration/30),height=slots*slotPx,evs=currentDateEvents(),stats=dayStats(state.selectedDate);
  let labels='',rows='';
@@ -423,7 +443,7 @@ function renderSettings(){main.innerHTML=`<div class="section-head"><div><h2>설
 <div class="setting-card"><h3>카테고리 관리</h3><p>이름과 색상을 바꾸거나 새 카테고리를 추가하세요. 색상을 바꾸면 기존 일정에도 반영돼요.</p><div class="category-list" id="categoryList">${state.categories.map((c,i)=>`<div class="category-card" data-cat="${c.id}"><span class="muted">${i+1}</span><button type="button" class="category-color-btn" data-color-open="${c.id}" style="background:${c.color}" aria-label="${escapeHtml(c.name)} 색상 선택" title="색상 선택"></button><input type="text" data-name="${c.id}" value="${escapeHtml(c.name)}" maxlength="20" aria-label="카테고리 이름"><button data-move-cat="${c.id}" data-dir="-1" aria-label="${escapeHtml(c.name)} 위로">↑</button><button data-move-cat="${c.id}" data-dir="1" aria-label="${escapeHtml(c.name)} 아래로">↓</button><button data-delete-cat="${c.id}" aria-label="${escapeHtml(c.name)} 삭제">삭제</button></div>`).join('')}</div><button class="secondary-btn" id="addCategory" style="width:100%;margin-top:9px">＋ 카테고리 추가</button></div>
 <div class="setting-card"><h3>화면</h3><div class="setting-row"><label for="themeSelect">테마</label><select id="themeSelect"><option value="system" ${state.settings.theme==='system'?'selected':''}>기기 설정 따르기</option><option value="light" ${state.settings.theme==='light'?'selected':''}>라이트</option><option value="dark" ${state.settings.theme==='dark'?'selected':''}>다크</option></select></div></div>
 <div class="setting-card"><h3>데이터 백업</h3><p>일정과 설정은 이 기기의 브라우저에 저장돼요. 브라우저 데이터를 지우거나 기기를 바꾸기 전에 백업 파일을 보관하세요.</p><div class="modal-actions" style="margin-top:0"><button class="secondary-btn" id="exportBtn">백업 내보내기</button><label class="file-label">백업 가져오기<input type="file" id="importFile" accept="application/json,.json" hidden></label></div><p class="small" style="margin:10px 0 0">계정·서버 없이 기기 내부에만 저장됩니다. 다른 기기와 자동 동기화되지는 않아요.</p></div>
-<div class="setting-card"><h3>앱 정보</h3><p>하루 설계 · 오프라인 개인 시간표</p><div class="small">버전 1.6</div></div></div>`;
+<div class="setting-card"><h3>앱 정보</h3><p>하루 설계 · 오프라인 개인 시간표</p><div class="small">버전 1.9</div></div></div>`;
 $('#dayStart').onchange=()=>updateDayRange('start',$('#dayStart').value);$('#dayEnd').onchange=()=>updateDayRange('end',$('#dayEnd').value);$('#themeSelect').onchange=()=>{state.settings.theme=$('#themeSelect').value;save();render()};$('#addCategory').onclick=()=>{snapshot();state.categories.push({id:uid(),name:'새 카테고리',color:'#9ba9c9'});save();renderSettings()};
 $('#categoryList').querySelectorAll('[data-name]').forEach(input=>input.onchange=()=>{const c=cat(input.dataset.name);const n=input.value.trim();if(!c)return;if(!n){input.value=c.name;showToast('카테고리 이름을 입력해 주세요.');return}snapshot();c.name=n;save();renderSettings()});$('#categoryList').querySelectorAll('[data-color-open]').forEach(button=>button.onclick=()=>openCategoryColor(button.dataset.colorOpen));$('#categoryList').querySelectorAll('[data-move-cat]').forEach(b=>b.onclick=()=>moveCategory(b.dataset.moveCat,Number(b.dataset.dir)));$('#categoryList').querySelectorAll('[data-delete-cat]').forEach(b=>b.onclick=()=>deleteCategory(b.dataset.deleteCat));$('#exportBtn').onclick=exportData;$('#importFile').onchange=e=>importData(e.target.files[0]);}
 function updateDayRange(which,value){if(!value)return;snapshot();state.settings[which]=value;save();render();showToast('하루 범위를 변경했어요. 기존 일정은 보존돼요.')}

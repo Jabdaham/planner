@@ -573,7 +573,7 @@ function calendarTimeLabel(ev){
 }
 async function openCalendarImport(){
  const bridge=window.Capacitor?.Plugins?.CalendarReader;
- if(!bridge){showToast('캘린더 가져오기는 Android 앱 버전에서 사용할 수 있어요.');return;}
+ const previewMode=!bridge;
  openModal('캘린더 일정 가져오기',`<p class="modal-note" style="margin-top:0">가져오고 싶은 일정만 선택해 주세요. 캘린더 원본은 변경하지 않으며, 선택한 일정은 할 일 보관함에만 추가돼요.</p><div id="calendarImportStatus" class="small">캘린더 접근 권한을 확인하고 있어요.</div><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="secondary-btn calendar-past-toggle" id="calendarPastToggle">지난 일정 보기</button></div><div id="calendarEventList" class="task-list" style="max-height:43vh;overflow:auto;margin-top:7px"></div><div class="modal-actions calendar-import-actions"><button class="secondary-btn" id="calendarCancel">닫기</button><button class="primary-btn" id="calendarImportSelected" disabled>선택한 일정 가져오기</button></div>`);
  $('#calendarCancel').onclick=closeModal;
  const status=$('#calendarImportStatus'),list=$('#calendarEventList'),importBtn=$('#calendarImportSelected'),pastToggle=$('#calendarPastToggle');
@@ -587,7 +587,7 @@ async function openCalendarImport(){
   const past=allEvents.filter(ev=>calendarDateKey(ev.start,!!ev.allDay)<today&&!ignored.has(eventKey(ev)));
   const visible=showPast?[...upcoming,...past.sort((a,b)=>a.start-b.start)]:upcoming;
   pastToggle.textContent=showPast?'지난 일정 숨기기':`지난 일정 보기${past.length?` (${past.length})`:''}`;
-  status.textContent=`일정 ${allEvents.length}개를 찾았어요. 이미 가져온 일정은 중복 선택할 수 없어요.`;
+  status.textContent=`${previewMode?'미리보기 가상 일정':'일정'} ${allEvents.length}개를 찾았어요. 이미 가져온 일정은 중복 선택할 수 없어요.`;
   if(!visible.length){
    list.innerHTML=`<div class="empty-state">${showPast?'표시할 일정이 없어요.':'가져올 수 있는 예정 일정이 없어요.'}</div>`;
    importBtn.disabled=true;return;
@@ -608,11 +608,24 @@ async function openCalendarImport(){
  }
  pastToggle.onclick=()=>{showPast=!showPast;renderCalendarChoices();};
  try{
-  const perm=await bridge.requestPermissions();
-  if(perm?.calendar!=='granted'){status.textContent='캘린더 읽기 권한이 허용되지 않았어요. Android 설정에서 권한을 허용한 뒤 다시 시도해 주세요.';return;}
-  const now=Date.now(),from=now-365*86400000,to=now+180*86400000;
-  const result=await bridge.listEvents({from,to});
-  allEvents=(result.events||[]).filter(e=>e.title&&e.start).sort((a,b)=>a.start-b.start);
+  const now=Date.now(),day=86400000;
+  if(previewMode){
+   const at=(offset,hour=10)=>{const d=new Date();d.setHours(hour,0,0,0);return d.getTime()+offset*day;};
+   allEvents=[
+    {calendarId:'preview',eventId:'past-1',start:at(-12),end:at(-12)+3600000,title:'지난 일정 예시',allDay:false},
+    {calendarId:'preview',eventId:'past-2',start:at(-2,15),end:at(-2,16),title:'지난 회의 예시',allDay:false},
+    {calendarId:'preview',eventId:'today-1',start:at(0,18),end:at(0,19),title:'오늘 저녁 약속',allDay:false},
+    {calendarId:'preview',eventId:'soon-1',start:at(1,9),end:at(1,10),title:'내일 병원 예약',allDay:false},
+    {calendarId:'preview',eventId:'soon-2',start:at(3,13),end:at(3,14),title:'과제 제출 확인',allDay:false},
+    {calendarId:'preview',eventId:'soon-3',start:at(7),end:at(7)+86400000,title:'다음 주 일정',allDay:true}
+   ];
+   status.textContent='미리보기용 가상 일정이에요. 실제 삼성 캘린더에는 아무런 변경도 하지 않아요.';
+  }else{
+   const perm=await bridge.requestPermissions();
+   if(perm?.calendar!=='granted'){status.textContent='캘린더 읽기 권한이 허용되지 않았어요. Android 설정에서 권한을 허용한 뒤 다시 시도해 주세요.';return;}
+   const result=await bridge.listEvents({from:now-365*day,to:now+180*day});
+   allEvents=(result.events||[]).filter(e=>e.title&&e.start).sort((a,b)=>a.start-b.start);
+  }
   if(!allEvents.length){status.textContent='조회된 일정이 없어요. (지난 1년~앞으로 6개월)';return;}
   renderCalendarChoices();
   importBtn.onclick=()=>{
@@ -623,9 +636,11 @@ async function openCalendarImport(){
     const sourceKey=eventKey(ev);
     const existing=[...state.tasks,...state.todayTasks].find(t=>t.calendarSource?.sourceKey===sourceKey);
     if(existing)return;
-    state.tasks.push({id:uid(),title:ev.title,categoryId:state.categories[0]?.id||'',estimate:0,priority:false,memo:ev.description||'',done:false,completedAt:null,deadline:calendarDateKey(ev.start,!!ev.allDay),calendarSource:{sourceKey,calendarId:ev.calendarId,eventId:ev.eventId,start:ev.start,end:ev.end,allDay:!!ev.allDay,location:ev.location||'',lastTitle:ev.title,sourceDeleted:false}});
+    const task={id:uid(),title:ev.title,categoryId:state.categories[0]?.id||'',estimate:0,priority:false,memo:ev.description||'',done:false,completedAt:null,deadline:calendarDateKey(ev.start,!!ev.allDay)};
+    if(!previewMode)task.calendarSource={sourceKey,calendarId:ev.calendarId,eventId:ev.eventId,start:ev.start,end:ev.end,allDay:!!ev.allDay,location:ev.location||'',lastTitle:ev.title,sourceDeleted:false};
+    state.tasks.push(task);
    });
-   save();closeModal();render();showToast(`${selected.length}개 일정을 할 일 보관함에 가져왔어요.`);
+   save();closeModal();render();showToast(`${selected.length}개 일정을 할 일 보관함에 가져왔어요.${previewMode?' (미리보기)':''}`);
   };
  }catch(err){status.textContent=`캘린더 일정을 불러오지 못했어요: ${err?.message||err}`;}
 }

@@ -713,7 +713,27 @@ function exportData(){const blob=new Blob([JSON.stringify({...state,exportedAt:n
 function importData(file){if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(reader.result);if(!Array.isArray(data.events)||!Array.isArray(data.categories)||!data.settings)throw new Error('형식 오류');if(!confirm('현재 데이터가 백업 파일의 내용으로 교체돼요. 계속할까요?'))return;snapshot();state={...defaultState(),...data};state.tasks=Array.isArray(state.tasks)?state.tasks:[];state.todayTasks=Array.isArray(state.todayTasks)?state.todayTasks:[];delete state.exportedAt;save();render();showToast('백업을 복원했어요.');}catch{showToast('올바른 하루 설계 백업 파일이 아니에요.')} };reader.readAsText(file)}
 $('#undoBtn').onclick=undo;document.querySelectorAll('.nav-btn').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;render()});
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;$('#installBtn').hidden=false});$('#installBtn').onclick=async()=>{if(!installPrompt){showToast('브라우저 메뉴에서 홈 화면에 추가를 선택해 주세요.');return}installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;$('#installBtn').hidden=true};
-if('serviceWorker'in navigator && location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+ window.addEventListener('load', async () => {
+  const previousController = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+   const currentController = navigator.serviceWorker.controller;
+   if (previousController && currentController && currentController.scriptURL !== previousController.scriptURL) {
+    location.reload();
+   }
+  });
+  try {
+   const registration = await navigator.serviceWorker.register('./sw.js?v=1.17', { updateViaCache: 'none' });
+   registration.update().catch(() => {});
+   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') registration.update().catch(() => {});
+   });
+   window.addEventListener('online', () => registration.update().catch(() => {}));
+  } catch (error) {
+   console.warn('서비스 워커 업데이트 확인 실패:', error);
+  }
+ });
+}
 render();
 refreshImportedCalendarTasks();
 })();

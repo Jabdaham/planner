@@ -22,15 +22,15 @@
 .category-color-btn{width:34px;height:34px;flex:none;border:2px solid var(--line-strong);border-radius:9px;padding:0!important;box-shadow:inset 0 0 0 2px var(--surface)}
 .event-detail-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .event-detail-actions button{min-width:0;white-space:nowrap;padding:11px 4px;font-size:13px;flex:none}
-.calendar-import-actions{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
-.calendar-import-actions button{min-width:0;white-space:nowrap;font-size:clamp(11px,3.2vw,14px);letter-spacing:-.55px;padding:12px 4px;line-height:1.15}.calendar-import-actions #calendarImportSelected{grid-column:1 / -1;font-size:clamp(13px,3.6vw,15px);letter-spacing:-.3px}
+.calendar-import-actions{display:grid!important;grid-template-columns:minmax(0,.85fr) minmax(0,.55fr) minmax(0,1.25fr);gap:7px;flex-wrap:nowrap}
+.calendar-import-actions button{min-width:0;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:clip;font-size:clamp(11px,3vw,13px);letter-spacing:-.5px;padding:12px 3px;line-height:1.15;flex:none}
+.calendar-import-actions #calendarImportSelected{grid-column:auto;font-size:clamp(11px,3vw,13px);letter-spacing:-.45px}
 .event-detail-bottom{display:grid;grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);align-items:center;gap:8px}
 .event-detail-bottom .archive-event-btn{width:42px;height:42px;min-width:42px;padding:0;display:grid;place-items:center}
 .event-detail-bottom .archive-event-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .calendar-event-row{display:flex;align-items:flex-start;gap:9px}
 .calendar-event-row .calendar-event-select{margin-top:3px;flex:none}
 .calendar-event-row .calendar-event-info{min-width:0;flex:1}
-.calendar-event-row .calendar-event-ignore{width:30px;height:30px;flex:none;padding:0;display:grid;place-items:center;border-radius:9px;background:var(--surface2);color:var(--muted);font-size:18px}
 .calendar-past-toggle{font-size:11px;padding:6px 9px;border-radius:9px;white-space:nowrap}
 
 .pastel-palette{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:11px;padding:8px 2px 14px}
@@ -574,7 +574,7 @@ function calendarTimeLabel(ev){
 async function openCalendarImport(){
  const bridge=window.Capacitor?.Plugins?.CalendarReader;
  const previewMode=!bridge;
- openModal('캘린더 일정 가져오기',`<p class="modal-note" style="margin-top:0">가져오고 싶은 일정만 선택해 주세요. 캘린더 원본은 변경하지 않으며, 선택한 일정은 할 일 보관함에만 추가돼요.</p><div id="calendarImportStatus" class="small">캘린더 접근 권한을 확인하고 있어요.</div><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="secondary-btn calendar-past-toggle" id="calendarPastToggle">지난 일정 보기</button></div><div id="calendarEventList" class="task-list" style="max-height:43vh;overflow:auto;margin-top:7px"></div><div class="modal-actions calendar-import-actions"><button class="secondary-btn" id="calendarCancel">닫기</button><button class="danger-btn" id="calendarDeleteSelected" disabled>선택한 일정 삭제</button><button class="primary-btn" id="calendarImportSelected" disabled>선택한 일정 가져오기</button></div>`);
+ openModal('캘린더 일정 가져오기',`<p class="modal-note" style="margin-top:0">가져오고 싶은 일정만 선택해 주세요. 캘린더 원본은 변경하지 않으며, 선택한 일정은 할 일 보관함에만 추가돼요.</p><div id="calendarImportStatus" class="small">캘린더 접근 권한을 확인하고 있어요.</div><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="secondary-btn calendar-past-toggle" id="calendarPastToggle">지난 일정 보기</button></div><div id="calendarEventList" class="task-list" style="max-height:43vh;overflow:auto;margin-top:7px"></div><div class="modal-actions calendar-import-actions"><button class="secondary-btn" id="calendarCancel">닫기</button><button class="danger-btn" id="calendarDeleteSelected" disabled>삭제</button><button class="primary-btn" id="calendarImportSelected" disabled>선택한 일정 가져오기</button></div>`);
  $('#calendarCancel').onclick=closeModal;
  const status=$('#calendarImportStatus'),list=$('#calendarEventList'),importBtn=$('#calendarImportSelected'),deleteBtn=$('#calendarDeleteSelected'),pastToggle=$('#calendarPastToggle');
  let allEvents=[],showPast=false;
@@ -595,16 +595,10 @@ async function openCalendarImport(){
   list.innerHTML=visible.map(ev=>{
    const key=eventKey(ev),already=importedKeys.has(key);
    const index=allEvents.indexOf(ev);
-   return `<div class="setting-card calendar-event-row" style="margin:7px 0;padding:11px;${already?'opacity:.62':''}"><input class="calendar-event-select" type="checkbox" data-calendar-event="${index}" ${already?'disabled':''} aria-label="${escapeHtml(ev.title)} 선택"><span class="calendar-event-info"><strong>${escapeHtml(ev.title)}</strong><span class="small" style="display:block;margin-top:3px">${calendarDateKey(ev.start,!!ev.allDay)} · ${calendarTimeLabel(ev)}${ev.location?' · '+escapeHtml(ev.location):''}</span>${already?'<span class="small">이미 가져온 일정</span>':''}</span><button type="button" class="calendar-event-ignore" data-ignore-calendar="${index}" aria-label="이 일정 목록에서 제외" title="목록에서 제외">×</button></div>`;
+   return `<div class="setting-card calendar-event-row" style="margin:7px 0;padding:11px;${already?'opacity:.62':''}"><input class="calendar-event-select" type="checkbox" data-calendar-event="${index}" ${already?'disabled':''} aria-label="${escapeHtml(ev.title)} 선택"><span class="calendar-event-info"><strong>${escapeHtml(ev.title)}</strong><span class="small" style="display:block;margin-top:3px">${calendarDateKey(ev.start,!!ev.allDay)} · ${calendarTimeLabel(ev)}${ev.location?' · '+escapeHtml(ev.location):''}</span>${already?'<span class="small">이미 가져온 일정</span>':''}</span></div>`;
   }).join('');
   const updateSelectionButtons=()=>{const hasSelection=!!list.querySelector('[data-calendar-event]:checked');importBtn.disabled=!hasSelection;deleteBtn.disabled=!hasSelection;};
   list.querySelectorAll('[data-calendar-event]').forEach(c=>c.onchange=updateSelectionButtons);
-  list.querySelectorAll('[data-ignore-calendar]').forEach(b=>b.onclick=()=>{
-   const ev=allEvents[Number(b.dataset.ignoreCalendar)];if(!ev)return;
-   const key=eventKey(ev);
-   if(!state.calendarIgnoredKeys.includes(key)){state.calendarIgnoredKeys.push(key);save();}
-   renderCalendarChoices();
-  });
   importBtn.disabled=true;deleteBtn.disabled=true;
  }
  pastToggle.onclick=()=>{showPast=!showPast;renderCalendarChoices();};

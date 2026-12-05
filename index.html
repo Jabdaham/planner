@@ -22,8 +22,8 @@
 .category-color-btn{width:34px;height:34px;flex:none;border:2px solid var(--line-strong);border-radius:9px;padding:0!important;box-shadow:inset 0 0 0 2px var(--surface)}
 .event-detail-actions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
 .event-detail-actions button{min-width:0;white-space:nowrap;padding:11px 4px;font-size:13px;flex:none}
-.calendar-import-actions{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:8px}
-.calendar-import-actions button{min-width:0;white-space:nowrap;font-size:clamp(12px,3.4vw,15px);letter-spacing:-.45px;padding:12px 4px;line-height:1.15}
+.calendar-import-actions{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:8px}
+.calendar-import-actions button{min-width:0;white-space:nowrap;font-size:clamp(11px,3.2vw,14px);letter-spacing:-.55px;padding:12px 4px;line-height:1.15}.calendar-import-actions #calendarImportSelected{grid-column:1 / -1;font-size:clamp(13px,3.6vw,15px);letter-spacing:-.3px}
 .event-detail-bottom{display:grid;grid-template-columns:minmax(0,1fr) 42px minmax(0,1fr);align-items:center;gap:8px}
 .event-detail-bottom .archive-event-btn{width:42px;height:42px;min-width:42px;padding:0;display:grid;place-items:center}
 .event-detail-bottom .archive-event-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -311,7 +311,7 @@ function renderTimeline(){
    <section class="side-card"><div class="datebar" id="datebar"><div class="date-title"><input type="date" id="dateInput" aria-label="날짜 선택" value="${state.selectedDate}"></div><div class="date-nav"><button id="prevDay" aria-label="이전 날짜">‹</button><button id="todayBtn" class="today" aria-label="오늘">오늘</button><button id="nextDay" aria-label="다음 날짜">›</button></div></div><div class="date-sub" id="dateSub">하루 범위 ${state.settings.start}<br>~ 다음날 ${fmtMin(r.end)}</div></section>
    <section class="day-summary"><div class="summary-top"><span class="summary-title">${state.selectedDate===planningTodayKey()?'오늘의 결산':'이 날짜의 결산'}</span><strong class="rate">${stats.rate}%</strong></div><div class="summary-counts"><span class="count-chip">계획 <b>${stats.total}</b></span><span class="count-chip">완료 <b>${stats.done}</b></span><span class="count-chip">미완료 <b>${stats.incomplete}</b></span><span class="count-chip">미룸 <b>${stats.deferred}</b></span></div><div class="progress"><span style="width:${stats.rate}%"></span></div></section>
     <div class="side-actions"><button class="small-btn" id="copyDayBtn">날짜 복사</button><button class="small-btn" id="addTaskTimelineBtn">＋ ${state.selectedDate===planningTodayKey()?'오늘 할 일':'할 일'}</button></div>
-    <section class="side-card"><div class="side-panel-head"><h3>${state.selectedDate===planningTodayKey()?'오늘의 할 일':'이 날짜의 할 일'}</h3><span class="muted">시간 미정</span></div><div class="side-task-list" id="timelineTaskList"></div></section>
+    <section class="side-card"><div class="side-panel-head"><h3>오늘의 할 일</h3><span class="muted">시간 미정</span></div><div class="side-task-list" id="timelineTaskList"></div></section>
   </aside>
  </div>`;
  $('#addTaskTimelineBtn').onclick=()=>openTaskCreate('today');
@@ -354,11 +354,11 @@ function createTimelineEdgeScroller(viewportSource){
 function renderTimelineTasks(){
  const list=$('#timelineTaskList');if(!list)return;
  const tasks=state.todayTasks.filter(t=>t.dayKey===state.selectedDate);
- if(!tasks.length){const label=state.selectedDate===planningTodayKey()?'오늘의 할 일':'이 날짜의 할 일';list.innerHTML=`<div class="side-empty">${label}이 없어요.<br>＋ 할 일로 추가해 보세요.</div>`;return;}
+ if(!tasks.length){const label='오늘의 할 일';list.innerHTML=`<div class="side-empty">${label}이 없어요.<br>＋ 할 일로 추가해 보세요.</div>`;return;}
  list.innerHTML=tasks.map(t=>`<div class="side-task ${t.done?'completed':''}" ${t.done?'':'data-task-drag="'+t.id+'"'} data-task-id="${t.id}" draggable="false"><button class="task-check ${t.done?'checked':''}" data-today-toggle="${t.id}" aria-label="${t.done?'완료 해제':'완료 처리'}">${t.done?'✓':'○'}</button><span class="task-dot" style="background:${cat(t.categoryId)?.color||'#aaa'}"></span><div class="side-task-info"><span class="side-task-name ${t.done?'completed':''}">${escapeHtml(t.title)}</span><span class="side-task-meta">${escapeHtml(cat(t.categoryId)?.name||'카테고리 없음')}${t.estimate?` · 약 ${t.estimate}분`:''}${t.deadline?` · 마감 ${shortDate(t.deadline)}`:''}</span></div><div class="side-task-actions">${t.done?'':`<button class="mini-action archive-action" data-move-archive="${t.id}" aria-label="할 일 보관함으로 이동" title="할 일 보관함으로 이동"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v4H4z"/><path d="M6 8v11h12V8M9 12h6"/></svg></button>`}<button class="mini-action delete-action" data-today-remove="${t.id}" aria-label="오늘의 할 일 삭제" title="삭제">×</button></div></div>`).join('');
  list.querySelectorAll('[data-today-toggle]').forEach(b=>b.onclick=()=>toggleTodayTaskDone(b.dataset.todayToggle));
  list.querySelectorAll('[data-move-archive]').forEach(b=>b.onclick=e=>{e.stopPropagation();moveTodayTaskToArchive(b.dataset.moveArchive)});
- list.querySelectorAll('[data-today-remove]').forEach(b=>b.onclick=e=>{e.stopPropagation();snapshot();state.todayTasks=state.todayTasks.filter(t=>t.id!==b.dataset.todayRemove);save();renderTimelineTasks();renderDaySummaryOnly()});
+ list.querySelectorAll('[data-today-remove]').forEach(b=>b.onclick=e=>{e.stopPropagation();const task=state.todayTasks.find(t=>t.id===b.dataset.todayRemove);if(!task||!confirm(`'${task.title}' 할 일을 삭제할까요?`))return;snapshot();state.todayTasks=state.todayTasks.filter(t=>t.id!==b.dataset.todayRemove);save();renderTimelineTasks();renderDaySummaryOnly()});
  list.querySelectorAll('[data-task-drag]').forEach(card=>card.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;if(e.pointerType==='mouse'&&e.button!==0)return;taskDrag={id:card.dataset.taskDrag,source:'today',startX:e.clientX,startY:e.clientY,x:e.clientX,y:e.clientY,active:false};card.classList.add('pressing');}));
  ensureTaskDragHandlers();
 }
@@ -561,7 +561,7 @@ function renderTasks(){
  list.querySelectorAll('[data-task-toggle]').forEach(b=>b.onclick=()=>toggleTaskDone(b.dataset.taskToggle));
  list.querySelectorAll('[data-move-today]').forEach(b=>b.onclick=()=>moveTaskToToday(b.dataset.moveToday));
  list.querySelectorAll('[data-edit-task]').forEach(b=>b.onclick=()=>openTaskEdit(b.dataset.editTask));
- list.querySelectorAll('[data-delete-task]').forEach(b=>b.onclick=()=>{snapshot();state.tasks=state.tasks.filter(t=>t.id!==b.dataset.deleteTask);save();renderTasks()});
+ list.querySelectorAll('[data-delete-task]').forEach(b=>b.onclick=()=>{const task=state.tasks.find(t=>t.id===b.dataset.deleteTask);if(!task||!confirm(`'${task.title}' 할 일을 삭제할까요?`))return;snapshot();state.tasks=state.tasks.filter(t=>t.id!==b.dataset.deleteTask);save();renderTasks()});
 }
 
 // Android Calendar Provider bridge (Capacitor custom plugin)
@@ -574,9 +574,9 @@ function calendarTimeLabel(ev){
 async function openCalendarImport(){
  const bridge=window.Capacitor?.Plugins?.CalendarReader;
  const previewMode=!bridge;
- openModal('캘린더 일정 가져오기',`<p class="modal-note" style="margin-top:0">가져오고 싶은 일정만 선택해 주세요. 캘린더 원본은 변경하지 않으며, 선택한 일정은 할 일 보관함에만 추가돼요.</p><div id="calendarImportStatus" class="small">캘린더 접근 권한을 확인하고 있어요.</div><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="secondary-btn calendar-past-toggle" id="calendarPastToggle">지난 일정 보기</button></div><div id="calendarEventList" class="task-list" style="max-height:43vh;overflow:auto;margin-top:7px"></div><div class="modal-actions calendar-import-actions"><button class="secondary-btn" id="calendarCancel">닫기</button><button class="primary-btn" id="calendarImportSelected" disabled>선택한 일정 가져오기</button></div>`);
+ openModal('캘린더 일정 가져오기',`<p class="modal-note" style="margin-top:0">가져오고 싶은 일정만 선택해 주세요. 캘린더 원본은 변경하지 않으며, 선택한 일정은 할 일 보관함에만 추가돼요.</p><div id="calendarImportStatus" class="small">캘린더 접근 권한을 확인하고 있어요.</div><div style="display:flex;justify-content:flex-end;margin-top:8px"><button type="button" class="secondary-btn calendar-past-toggle" id="calendarPastToggle">지난 일정 보기</button></div><div id="calendarEventList" class="task-list" style="max-height:43vh;overflow:auto;margin-top:7px"></div><div class="modal-actions calendar-import-actions"><button class="secondary-btn" id="calendarCancel">닫기</button><button class="danger-btn" id="calendarDeleteSelected" disabled>선택한 일정 삭제</button><button class="primary-btn" id="calendarImportSelected" disabled>선택한 일정 가져오기</button></div>`);
  $('#calendarCancel').onclick=closeModal;
- const status=$('#calendarImportStatus'),list=$('#calendarEventList'),importBtn=$('#calendarImportSelected'),pastToggle=$('#calendarPastToggle');
+ const status=$('#calendarImportStatus'),list=$('#calendarEventList'),importBtn=$('#calendarImportSelected'),deleteBtn=$('#calendarDeleteSelected'),pastToggle=$('#calendarPastToggle');
  let allEvents=[],showPast=false;
  const importedKeys=new Set([...(state.tasks||[]),...(state.todayTasks||[])].filter(t=>t.calendarSource).map(t=>t.calendarSource.sourceKey));
  function eventKey(ev){return `${ev.calendarId}:${ev.eventId}:${ev.start}`;}
@@ -590,21 +590,22 @@ async function openCalendarImport(){
   status.textContent=`${previewMode?'미리보기 가상 일정':'일정'} ${allEvents.length}개를 찾았어요. 이미 가져온 일정은 중복 선택할 수 없어요.`;
   if(!visible.length){
    list.innerHTML=`<div class="empty-state">${showPast?'표시할 일정이 없어요.':'가져올 수 있는 예정 일정이 없어요.'}</div>`;
-   importBtn.disabled=true;return;
+   importBtn.disabled=true;deleteBtn.disabled=true;return;
   }
   list.innerHTML=visible.map(ev=>{
    const key=eventKey(ev),already=importedKeys.has(key);
    const index=allEvents.indexOf(ev);
    return `<div class="setting-card calendar-event-row" style="margin:7px 0;padding:11px;${already?'opacity:.62':''}"><input class="calendar-event-select" type="checkbox" data-calendar-event="${index}" ${already?'disabled':''} aria-label="${escapeHtml(ev.title)} 선택"><span class="calendar-event-info"><strong>${escapeHtml(ev.title)}</strong><span class="small" style="display:block;margin-top:3px">${calendarDateKey(ev.start,!!ev.allDay)} · ${calendarTimeLabel(ev)}${ev.location?' · '+escapeHtml(ev.location):''}</span>${already?'<span class="small">이미 가져온 일정</span>':''}</span><button type="button" class="calendar-event-ignore" data-ignore-calendar="${index}" aria-label="이 일정 목록에서 제외" title="목록에서 제외">×</button></div>`;
   }).join('');
-  list.querySelectorAll('[data-calendar-event]').forEach(c=>c.onchange=()=>{importBtn.disabled=!list.querySelector('[data-calendar-event]:checked')});
+  const updateSelectionButtons=()=>{const hasSelection=!!list.querySelector('[data-calendar-event]:checked');importBtn.disabled=!hasSelection;deleteBtn.disabled=!hasSelection;};
+  list.querySelectorAll('[data-calendar-event]').forEach(c=>c.onchange=updateSelectionButtons);
   list.querySelectorAll('[data-ignore-calendar]').forEach(b=>b.onclick=()=>{
    const ev=allEvents[Number(b.dataset.ignoreCalendar)];if(!ev)return;
    const key=eventKey(ev);
    if(!state.calendarIgnoredKeys.includes(key)){state.calendarIgnoredKeys.push(key);save();}
    renderCalendarChoices();
   });
-  importBtn.disabled=true;
+  importBtn.disabled=true;deleteBtn.disabled=true;
  }
  pastToggle.onclick=()=>{showPast=!showPast;renderCalendarChoices();};
  try{
@@ -628,6 +629,18 @@ async function openCalendarImport(){
   }
   if(!allEvents.length){status.textContent='조회된 일정이 없어요. (지난 1년~앞으로 6개월)';return;}
   renderCalendarChoices();
+  deleteBtn.onclick=()=>{
+   const selected=[...list.querySelectorAll('[data-calendar-event]:checked')].map(c=>allEvents[Number(c.dataset.calendarEvent)]).filter(Boolean);
+   if(!selected.length)return;
+   if(!confirm(`선택한 ${selected.length}개 일정을 하루 설계의 가져오기 목록에서 제외할까요?\n삼성 캘린더 원본 일정은 삭제되지 않습니다.`))return;
+   snapshot();
+   const ignored=new Set(state.calendarIgnoredKeys||[]);
+   selected.forEach(ev=>ignored.add(eventKey(ev)));
+   state.calendarIgnoredKeys=[...ignored];
+   save();
+   renderCalendarChoices();
+   showToast(`${selected.length}개 일정을 가져오기 목록에서 제외했어요. 캘린더 원본은 그대로예요.`);
+  };
   importBtn.onclick=()=>{
    const selected=[...list.querySelectorAll('[data-calendar-event]:checked')].map(c=>allEvents[Number(c.dataset.calendarEvent)]).filter(Boolean);
    if(!selected.length)return;
@@ -673,13 +686,11 @@ function openTaskEdit(id){const task=state.tasks.find(t=>t.id===id);if(!task)ret
 
 function openTaskCreate(type='archive'){
  const isToday=type==='today';
- openModal(isToday?(state.selectedDate===planningTodayKey()?'오늘의 할 일 추가':'이 날짜의 할 일 추가'):'할 일 보관함에 추가',`<form id="taskForm"><div class="field"><label>할 일 이름</label><input id="taskTitle" maxlength="60" required placeholder="예: 교육학 논술 복습"></div><div class="field"><label>카테고리</label><select id="taskCat">${categoryOptions(state.categories[0]?.id)}</select></div><div class="field-row"><div class="field"><label>예상 시간(분)</label><input id="taskEstimate" type="number" min="30" step="30" placeholder="선택"></div><div class="field"><label>우선순위</label><select id="taskPriority"><option value="0">보통</option><option value="1">높음</option></select></div></div>${isToday?'':`<div class="field"><label>마감 기한 <span class="muted">(선택)</span></label><input id="taskDeadline" type="date"></div>`}<div class="field"><label>메모</label><textarea id="taskMemo" placeholder="선택 사항"></textarea></div><div class="modal-actions"><button type="button" class="secondary-btn" id="cancelTask">취소</button><button class="primary-btn">${isToday?(state.selectedDate===planningTodayKey()?'오늘의 할 일 추가':'이 날짜의 할 일 추가'):'보관하기'}</button></div></form>`);
+ openModal(isToday?'오늘의 할 일 추가':'할 일 보관함에 추가',`<form id="taskForm"><div class="field"><label>할 일 이름</label><input id="taskTitle" maxlength="60" required placeholder="예: 교육학 논술 복습"></div><div class="field"><label>카테고리</label><select id="taskCat">${categoryOptions(state.categories[0]?.id)}</select></div><div class="field-row"><div class="field"><label>예상 시간(분)</label><input id="taskEstimate" type="number" min="30" step="30" placeholder="선택"></div><div class="field"><label>우선순위</label><select id="taskPriority"><option value="0">보통</option><option value="1">높음</option></select></div></div>${isToday?'':`<div class="field"><label>마감 기한 <span class="muted">(선택)</span></label><input id="taskDeadline" type="date"></div>`}<div class="field"><label>메모</label><textarea id="taskMemo" placeholder="선택 사항"></textarea></div><div class="modal-actions"><button type="button" class="secondary-btn" id="cancelTask">취소</button><button class="primary-btn">${isToday?'오늘의 할 일 추가':'보관하기'}</button></div></form>`);
  $('#cancelTask').onclick=closeModal;
- $('#taskForm').onsubmit=e=>{e.preventDefault();const title=$('#taskTitle').value.trim();if(!title)return;snapshot();const task={id:uid(),title,categoryId:$('#taskCat').value,estimate:Number($('#taskEstimate').value)||0,priority:$('#taskPriority').value==='1',memo:$('#taskMemo').value,done:false,completedAt:null};if(isToday){task.dayKey=state.selectedDate;state.todayTasks.push(task);}else{task.deadline=$('#taskDeadline').value||null;state.tasks.push(task);}save();closeModal();render();showToast(isToday?(state.selectedDate===planningTodayKey()?'오늘의 할 일을 추가했어요.':'이 날짜의 할 일을 추가했어요.'):'할 일 보관함에 추가했어요.');};
+ $('#taskForm').onsubmit=e=>{e.preventDefault();const title=$('#taskTitle').value.trim();if(!title)return;snapshot();const task={id:uid(),title,categoryId:$('#taskCat').value,estimate:Number($('#taskEstimate').value)||0,priority:$('#taskPriority').value==='1',memo:$('#taskMemo').value,done:false,completedAt:null};if(isToday){task.dayKey=state.selectedDate;state.todayTasks.push(task);}else{task.deadline=$('#taskDeadline').value||null;state.tasks.push(task);}save();closeModal();render();showToast(isToday?'오늘의 할 일을 추가했어요.':'할 일 보관함에 추가했어요.');};
 }
 
-function placeTask(id){const task=state.tasks.find(t=>t.id===id);if(!task)return;if(task.done){showToast('완료한 할 일은 먼저 완료 표시를 해제해 주세요.');return;}openModal('할 일 배치',`<p class="modal-note">‘${escapeHtml(task.title)}’을(를) 시간표에 등록하는 방법을 선택하세요.</p><div class="modal-actions" style="display:grid"><button class="primary-btn" id="taskPlaceDrag">시간표에서 드래그로 등록</button><button class="secondary-btn" id="taskPlaceManual">시간 직접 설정</button></div>`);$('#taskPlaceDrag').onclick=()=>{closeModal();pendingTaskId=id;pendingTaskSource='archive';tab='timeline';render();showToast('원하는 시간대를 더블 터치 후 드래그하세요.')};$('#taskPlaceManual').onclick=()=>placeTaskDirect(id);}
-function placeTaskDirect(id){const task=state.tasks.find(t=>t.id===id);if(!task)return;tab='timeline';render();const start=range().start;openCreate(start,Math.max(30,Math.ceil((task.estimate||30)/30)*30));$('#eventTitle').value=task.title;$('#eventCat').value=task.categoryId;$('#createForm').onsubmit=e=>{e.preventDefault();let st=timeToMin($('#eventStart').value),en=timeToMin($('#eventEnd').value);if(en<=st)en+=1440;const r=range();while(st<r.start)st+=1440;while(en<=st)en+=1440;if(st<r.start||en>r.end||en-st<30){showToast('하루 범위를 확인해 주세요.');return}if(hasOverlap(state.selectedDate,st,en-st)&&!confirm('다른 일정과 겹쳐요. 그래도 저장할까요?'))return;snapshot();state.events.push({id:uid(),dayKey:state.selectedDate,startMin:st,duration:en-st,title:task.title,categoryId:task.categoryId,status:'planned',createdAt:Date.now(),sourceTaskId:task.id,taskDeadline:task.deadline||null,memo:task.memo||'',priority:!!task.priority});state.tasks=state.tasks.filter(t=>t.id!==id);rememberTitle(task.title);const oldScroll=$('#timelineViewport')?.scrollTop||0;save();closeModal();render();const vp=$('#timelineViewport');if(vp)vp.scrollTop=oldScroll;showToast('할 일을 시간표에 배치했어요.')}}
 function scheduleTaskAt(start,duration){const task=findPendingTask();if(!task){pendingTaskId=null;pendingTaskSource='archive';render();return;}const r=range();start=Math.round(start/30)*30;duration=Math.max(30,Math.round(duration/30)*30);if(start<r.start||start+duration>r.end){pendingTaskId=null;pendingTaskSource='archive';render();showToast('선택한 시간이 하루 범위를 벗어나요. 할 일은 그대로 남아 있어요.');return;}if(hasOverlap(state.selectedDate,start,duration)&&!confirm('다른 일정과 시간이 겹쳐요. 그래도 등록할까요?')){pendingTaskId=null;pendingTaskSource='archive';render();showToast('배치를 취소했어요. 할 일은 그대로 남아 있어요.');return;}const oldScroll=$('#timelineViewport')?.scrollTop||0;snapshot();const sourceList=pendingTaskSource==='today'?state.todayTasks:state.tasks;state.events.push({id:uid(),dayKey:state.selectedDate,startMin:start,duration,title:task.title,categoryId:task.categoryId,status:'planned',createdAt:Date.now(),sourceTaskId:task.id,taskDeadline:task.deadline||null,memo:task.memo||'',priority:!!task.priority});if(pendingTaskSource==='today')state.todayTasks=sourceList.filter(t=>t.id!==task.id);else state.tasks=sourceList.filter(t=>t.id!==task.id);rememberTitle(task.title);pendingTaskId=null;pendingTaskSource='archive';save();render();const vp=$('#timelineViewport');if(vp)vp.scrollTop=oldScroll;showToast('할 일을 시간표에 등록했어요.');}
 
 function openCategoryColor(id){

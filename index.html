@@ -549,8 +549,10 @@ function openTemplates(){
    snapshot();state.templates=templates();state.templates.push({id:uid(),name,createdAt:Date.now(),events:events.map(e=>{const x=clone(e);delete x.id;delete x.dayKey;delete x.createdAt;delete x.parentId;delete x.carriedFrom;delete x.deferredTo;x.status='planned';return x;})});save();draw();showToast('현재 시간표를 템플릿으로 저장했어요.');
   };
   $('#templateList').querySelectorAll('[data-template-apply]').forEach(btn=>btn.onclick=()=>{
-   const t=templates().find(x=>x.id===btn.dataset.templateApply);if(!t)return;const count=(t.events||[]).length;if(!count){showToast('이 템플릿에는 일정이 없어요.');return;}
-   snapshot();(t.events||[]).forEach(e=>{const x=clone(e);x.id=uid();x.dayKey=state.selectedDate;x.status='planned';x.createdAt=Date.now();delete x.parentId;delete x.carriedFrom;delete x.deferredTo;state.events.push(x);});save();closeModal();render();showToast(`${count}개 일정을 현재 날짜에 추가했어요.`);
+   const t=templates().find(x=>x.id===btn.dataset.templateApply);if(!t)return;const sourceEvents=t.events||[];const count=sourceEvents.length;if(!count){showToast('이 템플릿에는 일정이 없어요.');return;}
+   const overlaps=sourceEvents.some(e=>hasOverlap(state.selectedDate,e.startMin,e.duration));
+   if(overlaps&&!confirm('템플릿 일정이 기존 일정과 겹쳐요. 그래도 적용할까요?'))return;
+   snapshot();sourceEvents.forEach(e=>{const x=clone(e);x.id=uid();x.dayKey=state.selectedDate;x.status='planned';x.createdAt=Date.now();delete x.parentId;delete x.carriedFrom;delete x.deferredTo;state.events.push(x);});save();closeModal();render();showToast(`${count}개 일정을 현재 날짜에 추가했어요.`);
   });
   $('#templateList').querySelectorAll('[data-template-rename]').forEach(btn=>btn.onclick=()=>{
    const t=templates().find(x=>x.id===btn.dataset.templateRename);if(!t)return;const name=prompt('새 템플릿 이름을 입력해 주세요.',t.name);if(name===null)return;if(!name.trim()){showToast('템플릿 이름을 입력해 주세요.');return;}snapshot();t.name=name.trim();save();draw();

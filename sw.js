@@ -1,9 +1,9 @@
-/* 하루 설계 v1.18 service worker
+/* 하루 설계 v1.21 service worker
  * - Navigation / HTML: network first, cached fallback for offline use
  * - Other GET assets: cache first, then network
  * - Activate new worker immediately and remove only obsolete app caches
  */
-const CACHE = 'haru-seolgye-v1-19-cache';
+const CACHE = 'haru-seolgye-v1-21-cache';
 const APP_SHELL = ['./', './index.html'];
 
 self.addEventListener('install', event => {
